@@ -8,4 +8,6 @@
 - 2-tier memory management (HMSDK 2.0)
   - [User Guide](HMSDK-v2.0-User-Guide)
   - [Performance Results](HMSDK-v2.0-Performance-Results)
+- heterogeneous allocation APIs (hmalloc)
+  - [Design](hmalloc-design)
 - [CONTRIBUTORS](CONTRIBUTORS)
