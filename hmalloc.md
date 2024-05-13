@@ -1,3 +1,5 @@
+# hmalloc ‐ heterogeneous memory allocation
+
 The HMSDK provides heterogeneous memory allocation APIs so that users can explicitly specify some memory area to be allocated at desired NUMA nodes. This can be done by linking `libhmalloc.so` library. The supported APIs are defined at `hmalloc.h`, which can be simply included to use hmalloc APIs that is explained below.
 
 It would be better to start with glossary for simpler explanation afterwards.
