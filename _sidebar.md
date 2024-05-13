@@ -9,5 +9,5 @@
   - [User Guide](HMSDK-v2.0-User-Guide)
   - [Performance Results](HMSDK-v2.0-Performance-Results)
 - heterogeneous allocation APIs (hmalloc)
-  - [Design](hmalloc-design)
+  - [hmalloc](hmalloc-‐-heterogeneous-memory-allocation)
 - [CONTRIBUTORS](CONTRIBUTORS)
