@@ -1,4 +1,4 @@
-The HMSDK provides heterogeneous memory allocation APIs so that users can explicitly specify some memory area to be allocated at desired NUMA nodes.  This can be done by linking `libhmalloc.so` library.  The supported APIs are defined at `hmalloc.h`, which can be simply included to use hmalloc APIs that is explained below.
+The HMSDK provides heterogeneous memory allocation APIs so that users can explicitly specify some memory area to be allocated at desired NUMA nodes. This can be done by linking `libhmalloc.so` library. The supported APIs are defined at `hmalloc.h`, which can be simply included to use hmalloc APIs that is explained below.
 
 It would be better to start with glossary for simpler explanation afterwards.
 
@@ -32,8 +32,88 @@ Users have to include the hmalloc header `hmalloc.h` before using hmalloc APIs i
 
 - The `hmctl` is a user level tool that controls heterogeneous memory allocation policy. Please see HMCTL at GLOSSARY section.
 
+## INSTALLATION
 
-## HMALLOC EXECUTION
+### Download
+
+```plaintext
+$ git clone https://github.com/skhynix/hmsdk.git
+$ cd hmsdk/hmalloc
+```
+
+### Build
+
+In order to build hmalloc, the following packages are required.
+
+- `cmake`, `make` and `gcc`
+- `libjemalloc-dev` ,`libnuma-dev`
+- `pandoc` for manual (optional)
+
+```plaintext
+$ cmake -B build
+$ make -j -C build
+$ sudo make install -C build
+```
+
+Then the required files are installed at the following location.
+
+```plaintext
+/usr/local/bin/hmctl
+/usr/local/lib/libhmalloc.so
+/usr/local/include/hmalloc.h
+/usr/local/share/man/man8/hmctl.8
+/usr/local/share/man/man3/hmalloc.3
+/usr/local/share/man/man3/hmalloc_usable_size.3
+/usr/local/share/man/man3/hposix_memalign.3
+/usr/local/share/man/man3/hmmap.3
+```
+
+If you want to change the install path, then `CMAKE_INSTALL_PREFIX` can be changed as follows.
+
+```plaintext
+$ cmake -B build -DCMAKE_INSTALL_PREFIX=/path/to/install
+```
+
+## HMALLOC APIs
+
+The hmalloc APIs are heterogeneous memory allocation APIs provided by `libhmalloc.so`. It provides following memory allocation and free APIs and please refer to their man pages for the usage.
+
+- `hmalloc`, `hcalloc`, `hrealloc`, `hfree` - [man page](https://github.com/skhynix/hmsdk/blob/main/hmalloc/doc/hmalloc.md)
+- `hposix_memalign`, `haligne_alloc` - [man page](https://github.com/skhynix/hmsdk/blob/main/hmalloc/doc/hposix_memalign.md)
+- `hmalloc_usable_size` - [man page](https://github.com/skhynix/hmsdk/blob/main/hmalloc/doc/hmalloc_usable_size.md)
+- `hmmap`, `hmunmap` - [man page](https://github.com/skhynix/hmsdk/blob/main/hmalloc/doc/hmmap.md)
+
+## hmctl (heterogeneous memory controller)
+
+The `hmctl` tool is to control heterogeneous memory allocation policy for hmalloc APIs provided by `libhmalloc.so` library. `hmctl` controls memory policy with:
+
+- `-m`, `--membind=node`: allocate memory only from `node` for hmalloc APIs. This allocates hmalloc area to `node` with `MPOL_BIND` policy.
+- `-p`, `--preferred=node`: Preferably allocate memory on `node` for HMALLOC APIs. This allocates hmalloc area to `node` with `MPOL_PREFERRED` policy.
+
+If there is a simple program `example` that allocates 256 MiB using `malloc()` and 512 MiB using `hmalloc()`, then users can set the memory policy for both global scope and the hmalloc pool separately. The following usage is to set memory policy with `MPOL_PREFERRED` to node 1 in global scope and `MPOL_BIND` to node 2 in hmalloc pool as follows.
+
+```plaintext
+$ numactl -p 1 hmctl -m 2 ./example &
+[1] 49288
+255 MiB is allocated by malloc().
+511 MiB is allocated by hmalloc().
+Press enter to stop.
+```
+
+The `numastat` output shows that `hmctl` correctly makes the 512 MiB of hmalloc area to be allocated at node 2.
+
+```plaintext
+$ numastat -c -p $!
+Per-node process memory usage (in MBs) for PID 49288 (example)
+         Node 0 Node 1 Node 2 Node 3 Total
+         ------ ------ ------ ------ -----
+Total         3    258    512      0   773
+```
+
+Please refer to [hmctl man page](https://github.com/skhynix/hmsdk/blob/main/hmalloc/doc/hmctl.md) for the usage in details.
+
+## HMALLOC INTERNALS
+
 ```mermaid
 graph TD
 
