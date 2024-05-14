@@ -92,7 +92,7 @@ The `hmctl` tool is to control heterogeneous memory allocation policy for hmallo
 - `-m`, `--membind=node`: allocate memory only from `node` for hmalloc APIs. This allocates hmalloc area to `node` with `MPOL_BIND` policy.
 - `-p`, `--preferred=node`: Preferably allocate memory on `node` for HMALLOC APIs. This allocates hmalloc area to `node` with `MPOL_PREFERRED` policy.
 
-If there is a simple program `example` that allocates 256 MiB using `malloc()` and 512 MiB using `hmalloc()`, then users can set the memory policy for both global scope and the hmalloc pool separately. The following usage is to set memory policy with `MPOL_PREFERRED` to node 1 in global scope and `MPOL_BIND` to node 2 in hmalloc pool as follows.
+If there is a simple program [example](https://github.com/skhynix/hmsdk/blob/main/hmalloc/test/example.c) that allocates 256 MiB using `malloc()` and 512 MiB using `hmalloc()`, then users can set the memory policy for both global scope and the hmalloc pool separately. The following usage is to set memory policy with `MPOL_PREFERRED` to node 1 in global scope and `MPOL_BIND` to node 2 in hmalloc pool as follows.
 
 ```plaintext
 $ numactl -p 1 hmctl -m 2 ./example &
