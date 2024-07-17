@@ -83,16 +83,16 @@ To start HMSDK, you can use the damo tool.  Before starting, ensure that you
 have a proper configuration file.
 
 ```sh
-# The -d and -c options can receive multiple DRAM or CXL NUMA nodes.
-$ sudo ./tools/gen_config.py -d DRAM_NODES [DRAM_NODES ...] -c CXL_NODES [CXL_NODES ...] -o hmsdk.json
+# The -d/--demote and -p/--promote options can be used multiple times.
+$ sudo ./tools/gen_config.py -d SRC DEST -p SRC DEST -o hmsdk.yaml
 
 # make sure cgroup2 is mounted under /sys/fs/cgroup, then create "hmsdk" directory below. 
 $ sudo mount -t cgroup2 none /sys/fs/cgroup
 $ echo '+memory' | sudo tee /sys/fs/cgroup/cgroup.subtree_control
 $ sudo mkdir -p /sys/fs/cgroup/hmsdk
 
-# Start HMSDK based on hmsdk.json.
-$ sudo ./damo/damo start hmsdk.json
+# Start HMSDK based on hmsdk.yaml.
+$ sudo ./damo/damo start hmsdk.yaml
 ```
 Please refer to the detail usage of `gen_config.py` at [Tools](./Capacity-Expansion#3-tools-damo-and-gen_configpy) section below.
 
