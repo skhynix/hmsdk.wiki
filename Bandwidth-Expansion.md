@@ -4,6 +4,7 @@ Conventional NUMA memory interleaving allocates pages to each memory at the same
 
 Weighted interleaving is a new interleaving policy that increases the memory utilization of high-speed memory by determining `weight` based on the bandwidth differences between the memories. By allocating pages to each memory according to its bandwidth ratio, it can increase total memory throughput and reduce average latency in bandwidth-hungry system. 
 
+![bandwidth_expansion_diagram](images/bw_aware_diagram.png)
 
 # Tools
 Weighted interleaving can be applied using the `numactl` and `bwactl` tools.
