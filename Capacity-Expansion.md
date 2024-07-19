@@ -148,7 +148,7 @@ If you want to apply HMSDK globally, use `-g`/`--global` option when running
 ```
 $ sudo ./tools/gen_config.py -d 0 2 -d 1 2 -p 2 0 -p 2 1 -g -o hmsdk.yaml
 ```
-Please note that `-d` and `-p` are short options of `--demotion` and `--promotion`.
+Please note that `-d` and `-p` are short options of `--demote` and `--promote`.
 
 # Performance Results
 
