@@ -86,6 +86,9 @@ have a proper configuration file.
 # The -d/--demote and -p/--promote options can be used multiple times.
 $ sudo ./tools/gen_config.py -d SRC DEST -p SRC DEST -o hmsdk.yaml
 
+# Enable demotion to slow tier. This prevents from swapping out from fast tier.
+$ echo true | sudo tee /sys/kernel/mm/numa/demotion_enabled
+
 # make sure cgroup2 is mounted under /sys/fs/cgroup, then create "hmsdk" directory below. 
 $ sudo mount -t cgroup2 none /sys/fs/cgroup
 $ echo '+memory' | sudo tee /sys/fs/cgroup/cgroup.subtree_control
