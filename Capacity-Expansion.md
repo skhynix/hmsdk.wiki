@@ -59,7 +59,7 @@ $ sudo make INSTALL_MOD_STRIP=1 modules_install
 $ sudo make install
 ```
 
-You can run `uname -r` to verify if the kernel has been installed correctly.
+After rebooting the machine, you can run `uname -r` to verify if the kernel has been installed correctly.
 ```
 $ uname -r
 6.6.0-hmsdk2.0+
