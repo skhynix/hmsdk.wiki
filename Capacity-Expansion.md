@@ -114,42 +114,37 @@ Regarding the damo usage, please refer to [damo usage](https://github.com/awslab
 ### gen_config.py
 
 `gen_config.py` is a python script that can generate a proper damo config file
-for HMSDK 2-tier memory management scheme.
+for HMSDK tiered memory management scheme.
 
-For example, if the system contains a CXL memory recognized as NUMA node 2 as the
+For example, if the system contains a CXL memory recognized as NUMA node 1 as the
 hardware topology shown in the following example.
 ```
   $ numactl --hardware
-    available: 3 nodes (0-2)
+    available: 2 nodes (0-1)
     node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27
     node 0 size: 31956 MB
     node 0 free: 29028 MB
-    node 1 cpus: 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55
-    node 1 size: 32242 MB
-    node 1 free: 31032 MB
-    node 2 cpus:
-    node 2 size: 96761 MB
-    node 2 free: 96659 MB
+    node 1 cpus:
+    node 1 size: 96761 MB
+    node 1 free: 96659 MB
     node distances:
-    node   0   1   2
-      0:  10  21  14
-      1:  21  10  24
-      2:  14  24  10
-```
-Then a config file can be generated providing node 0, 1 for dram nodes and node
-2 for CXL node.
-
-```
-$ sudo ./tools/gen_config.py --demote 0 2 --demote 1 2 --promote 2 0 --promote 2 1 -o hmsdk.yaml
+    node   0   1
+      0:  10  14
+      1:  14  10
 ```
 
+Then a config file can be generated that demotes cold pages from node 0 to 1
+and promotes hot pages from node 1 to 0 as follows.
+```
+$ sudo ./tools/gen_config.py --demote 0 1 --promote 1 0 -o hmsdk.yaml
+```
 Please note that the generated `hmsdk.yaml` contains cgroup filter under the
 cgroup name as "hmsdk" by default.
 
 If you want to apply HMSDK globally, use `-g`/`--global` option when running
 `gen_config.py` as follows.
 ```
-$ sudo ./tools/gen_config.py -d 0 2 -d 1 2 -p 2 0 -p 2 1 -g -o hmsdk.yaml
+$ sudo ./tools/gen_config.py -d 0 1 -p 1 0 -g -o hmsdk.yaml
 ```
 Please note that `-d` and `-p` are short options of `--demote` and `--promote`.
 
