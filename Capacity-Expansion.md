@@ -84,6 +84,7 @@ have a proper configuration file.
 
 ```sh
 # The -d/--demote and -p/--promote options can be used multiple times.
+# The SRC and DEST are migration source node id and destination node id.
 $ sudo ./tools/gen_config.py -d SRC DEST -p SRC DEST -o hmsdk.yaml
 
 # Enable demotion to slow tier. This prevents from swapping out from fast tier.
