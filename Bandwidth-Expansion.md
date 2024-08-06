@@ -1,27 +1,63 @@
+# Contents
+
+- [Overview](#overview)
+- [Tools](#tools)
+  - [bwactl](#1-bwactl)
+    - [Topology](#11-topology)
+  - [numactl](#2-numactl)
+- [Performance Results](#performance-results)
+
+# Overview
+
 To maximize memory throughput, the interleaving techniques distribute data across each memory module, allowing parallel access simultaneously. In a heterogeneous memory system, each type of memory is recognized as a different NUMA node, and interleaving across these memory nodes can also expand peak throughput. For effective memory interleaving between memory modules with different performance characteristics, a new mempolicy called [weighted interleaving](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=dce41f5ae2539d1c20ae8de4e039630aec3c3f3c) has landed into upstream linux kernel v6.9 (it was co-developed by MemVerge).
 
 Conventional NUMA memory interleaving allocates pages to each memory at the same rate in a round-robin manner. However, performance differences between memory devices can refrain the utilization of high-speed memory, which could cause overall degradation of the system performance.
 
-Weighted interleaving is a new interleaving policy that increases the memory utilization of high-speed memory by determining `weight` based on the bandwidth differences between the memories. By allocating pages to each memory according to its bandwidth ratio, it can increase total memory throughput and reduce average latency in bandwidth-hungry system. 
+Weighted interleaving is a new memory policy that increases the memory utilization of high-speed memory by determining `weight` based on the bandwidth differences between the memory nodes. By allocating pages to each memory according to its bandwidth ratio, it can increase total memory throughput and reduce average latency in bandwidth-hungry system.
 
 ![bandwidth_expansion_diagram](images/bw_aware_diagram.png)
 
 # Tools
+
 Weighted interleaving can be applied using the `numactl` and `bwactl` tools.
 
-## 1. bwactl
-It is important that accurate `weight` values are provided for effective use of weighted interleaving. HMSDK provides a user tool, `bwactl.py`, which automatically calculates the bandwidth ratio based on actual measurements using  [Intel MLC(Memory Latency Checker)](https://www.intel.com/content/www/us/en/developer/articles/tool/intelr-memory-latency-checker.html). The result of running this tool is written to the file `/sys/kernel/mm/mempolicy/weighted_interleave/nodeN`
-To maximize memory throughput with weighted interleaving, we recommend utilizing the memory bandwidth among memory nodes within the directly linked package, rather than across processor interconnect such as UPI. Therefore, `bwactl.py` reads the system topology by running the `lstopo` command and parse the result to get the package layout.
+![weighted_interleaving](./images/weighted_interleaving.png)
 
-For example, when you run `bwactl.py` in a system with the following topology: 
+## 1. bwactl
+
+It is important that accurate `weight` values are provided for effective use of weighted interleaving. HMSDK provides `bwactl.py` tool, which automatically calculates the bandwidth ratio based on actual measurements using  [Intel MLC(Memory Latency Checker)](https://www.intel.com/content/www/us/en/developer/articles/tool/intelr-memory-latency-checker.html). The calculated weights among NUMA nodes are written to `/sys/kernel/mm/mempolicy/weighted_interleave/nodeN` where `N` are node numbers.
+To maximize memory throughput with weighted interleaving, it is recommended to utilize the memory bandwidth among memory nodes within the directly linked package, rather than across processor interconnect such as UPI as depicted below.
 ```
-  Machine
-    Package P#0
-      NUMANode P#0    # DRAM
-      NUMANode P#2    # CXL
-    Package P#1
-      NUMANode P#1    # DRAM
-      NUMANode P#3    # CXL
+    +-----------+     +-----------+
+    |   node0   |     |   node1   |
+    | +-------+ | UPI | +-------+ |
+    | | CPU 0 |-+-----+-| CPU 1 | |
+    | +-------+ |     | +-------+ |
+    | | DRAM0 | |     | | DRAM1 | |
+    | +---+---+ |     | +---+---+ |
+    |     |     |     |     |     |
+    | +---+---+ |     | +---+---+ |
+    | | CXL 0 | |     | | CXL 1 | |
+    | +---+---+ |     | +---+---+ |
+    |   node2   |     |   node3   |
+    +-----------+     +-----------+
+      weighted          weighted
+    interleaving      interleaving
+       group 1           group 2
+```
+The weighted interleaving groups do not go beyond across UPI because the bandwidth ratio can be different when the location of CPU cores is on the other side of package. 
+For example, the bandwidth of `CXL 0` is different when accessing from `CPU 0` and `CPU 1` because `CPU 1` has to go through UPI overhead to access `CXL 0`.
+
+Therefore, `bwactl.py` reads the system topology by running the `lstopo` command and parse the result to get the package layout. For example, when you run `bwactl.py` in a system with the following topology:
+```
+$ lstopo-no-graphics -p | grep -E 'Machine|Package|NUMANode'
+Machine
+  Package P#0
+    NUMANode P#0    # DRAM
+    NUMANode P#2    # CXL
+  Package P#1
+    NUMANode P#1    # DRAM
+    NUMANode P#3    # CXL
 ```
 you can get the following results:
 ```bash
@@ -69,25 +105,36 @@ from node1 compute cores:
 ```
 The above topology represents the following lstopo like result.
 ```
-  Machine
-    Package P#0
-      NUMANode P#0    # DRAM
-    Package P#1
-      NUMANode P#1    # DRAM
-      NUMANode P#2    # CXL
-      NUMANode P#3    # CXL
+$ lstopo-no-graphics -p | grep -E 'Machine|Package|NUMANode'
+Machine
+  Package P#0
+    NUMANode P#0    # DRAM
+  Package P#1
+    NUMANode P#1    # DRAM
+    NUMANode P#2    # CXL
+    NUMANode P#3    # CXL
 ```
 
 ## 2. numactl
-`numactl` can apply weighted interleaving policy for each process. From version 2.0.18 onwards, `numactl` provides the `-w`/`--weighted-interleave` option. The usage is same as `i`/`--interleave` option and node IDs for interleaving should be given together.
 
-As mentioned in the above bwactl section, weighted interleaving is recommended among memories in the same package to maximize bandwidth. For the same reason, we also recommend specifying not only the weighted interleaving memory node, but also the CPU node where the workload is executed. By doing so, the CPU node where the workload is executed and the memory nodes that use weighted interleaving can be located within the same package. `--cpunodebind`, `-N` option of `numactl` specifies the CPU node on which to run workload. 
+`numactl` can apply weighted interleaving policy for each process. From version 2.0.18 onwards, `numactl` provides the `-w`/`--weighted-interleave` option as follows. Its usage is same as `i`/`--interleave` option and node IDs for interleaving should be given together.
+```
+  --weighted-interleave=nodes, -w nodes
+         Set a weighted memory interleave policy. Memory will be allocated
+         using the weighted ratio for each node, which can be read from 
+         /sys/kernel/mm/mempolicy/weighted_interleave/node*.
+         When memory cannot be allocated on the current interleave target
+         fall back to other nodes.
+```
+As mentioned in the above bwactl section, weighted interleaving is recommended to be used among memory nodes in the same package to maximize bandwidth. For the same reason, it is also recommended to specify the CPU node where the workload is executed along with the weighted interleaving memory policy. By doing so, the CPU node and the memory nodes that use weighted interleaving can be located within the same package. `-N`/`--cpunodebind` option of `numactl` specifies the CPU node on which to run workload.
 
-When executed as shown below, `numactl` runs the program on `node0`, reads the interleaving weight values from the node0, node2, and node3 files in the `/sys/kernel/mm/mempolicy/weighted_interleave/` directory, and performs weighted interleaving accordingly.
+When the `program` is executed as follows, `numactl` runs the program on `node0` and it reads the interleaving weight values of `/sys/kernel/mm/mempolicy/weighted_interleave/node{0,2}`, and allocates memory pages in a weighted manner accordingly.
 ```bash
-$ numactl -N 0 -w 0,2,3 ./program
+$ numactl -N 0 -w 0,2 ./program
 ```
 
 # Performance Results
 
-TBD
+The chart below shows the effectiveness of weighted interleaving. Our experimental server contains 8 channels of DDR5-5200 and 4 channels of CMM-5200. We calculated the interleaving ratio with `bwactl.py` and measured the peak memory bandwidth using the Intel MLC (Memory Latency Checker) tool. The HMSDK weighted interleaving leads to a 21% and 31% increase in bandwidth with R:W ratios of 2:1 and 1:1, respectively.
+
+![weighted_result](./images/weighted_result.png)
