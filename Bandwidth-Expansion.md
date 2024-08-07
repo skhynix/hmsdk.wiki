@@ -21,7 +21,7 @@ Weighted interleaving is a new memory policy that increases the memory utilizati
 
 Weighted interleaving can be applied using the `numactl` and `bwactl` tools.
 
-![weighted_interleaving](./images/weighted_interleaving_pic.png)
+![weighted_interleaving](./images/weighted_interleaving.png)
 
 ## 1. bwactl
 
