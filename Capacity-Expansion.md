@@ -209,9 +209,7 @@ All the result values are normalized to the execution time of DRAM-only. The DRA
 
 The above results show that the "Default" execution time increases as DRAM free space decreases from 80GB to 10GB. This is because, as memory pressure increases, more CXL memory is utilized for the target Redis workload.
 
-However, the HMSDK results show less slowdown because the `migrate_cold` action at the DRAM node proactively demotes pre-allocated cold data to the CXL node, increasing free space in the DRAM. This provides more opportunities to allocate hot or warm pages of the Redis server to the fast DRAM node. Additionally, the `migrate_hot` action at the CXL node actively promotes hot pages of the redis-server to the DRAM node.
-
-As memory pressure increases, the performance gap between "Default" and "HMSDK" widens. This is because "HMSDK" actively demotes cold pages to the CXL node and also promotes hot pages of redis to the fast DRAM node, while "Default" keeps more pages of redis on the slower CXL node.
+However, the HMSDK results show less slowdown because the `migrate_cold` action at the DRAM node proactively demotes pre-allocated cold data to the CXL node, increasing free space in the DRAM. This creates more opportunities to allocate hot or warm pages of the redis server to the faster DRAM node. Furthermore, the `migrate_hot` action at the CXL node actively promotes hot pages of the redis-server to the DRAM node. As a result, the performance gap between "Default" and "HMSDK" widens as memory pressure increases.
 
 The following result shows the same information but in a table format.
 
