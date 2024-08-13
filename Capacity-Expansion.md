@@ -222,6 +222,6 @@ The following result shows the same information but in a table format.
 
 Please note that the "HMSDK" results of 80GB and 70GB are a bit worse than "Default" because almost all of redis data is already allocated at the fast DRAM node even for "Default" while "HMSDK" monitoring and migration overheads make it a little bit slower.
 
-The results from 60GB to 10GB clearly show the slowdown of "Default" compared to DRAM grow linearly from `5%`, `8%`, `12%`, `14%`, `18%`, `18%`, but the slowdown of "HMSDK" stays `2%` ~ `3%` in all the cases. In terms of speedup at the highest memory pressured environment, "HMSDK" shows `12.9%` speedup at the worst case compared to the "Default" result.
+The results from 60GB to 10GB clearly show the slowdown of "Default" compared to DRAM grows linearly from `5%`, `8%`, `12%`, `14%`, `18%`, `18%`, but the slowdown of "HMSDK" stays `2%` ~ `3%` in all the cases. In terms of speedup at the highest memory pressured environment, "HMSDK" shows `12.9%` speedup at the worst case compared to the "Default" result.
 
 As a result, having HMSDK's `migrate_cold` and `migrate_hot` actions can enhance the efficiency of tiered memory systems, particularly under high memory pressures, by utilizing HMSDK's operation schemes.
