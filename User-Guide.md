@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> Read [HMSDK Overview](https://github.com/skhynix/hmsdk/wiki) instead because the current document is deprecated and no longer valid after hmsdk-v2.0.
+> Please read [HMSDK Overview](https://github.com/skhynix/hmsdk/wiki) instead because the current document is deprecated and no longer valid after hmsdk-v2.0.
 
 ---
 
