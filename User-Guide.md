@@ -1,6 +1,8 @@
 > [!IMPORTANT]
 > Read [HMSDK Overview](https://github.com/skhynix/hmsdk/wiki) instead because the current document is deprecated and no longer valid after hmsdk-v2.0.
 
+---
+
 This document describes how to install and use HMSDK.
 
 # 1. Installation
