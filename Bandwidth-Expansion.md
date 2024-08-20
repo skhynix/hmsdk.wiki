@@ -117,7 +117,7 @@ Machine
 
 ## 2. numactl
 
-`numactl` can apply weighted interleaving policy for each process. From version 2.0.18 onwards, `numactl` provides the `-w`/`--weighted-interleave` option as follows. Its usage is same as `i`/`--interleave` option and node IDs for interleaving should be given together.
+`numactl` can apply weighted interleaving policy for each process. The next version after 2.0.18 of `numactl` will provide the `-w`/`--weighted-interleave` option as follows. Its usage is same as `i`/`--interleave` option and node IDs for interleaving should be given together.
 ```
   --weighted-interleave=nodes, -w nodes
          Set a weighted memory interleave policy. Memory will be allocated
