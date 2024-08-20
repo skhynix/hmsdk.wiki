@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> Please read [Performance Results](https://github.com/skhynix/hmsdk/wiki/Capacity-Expansion#performance-results) instead because the current document is deprecated and no longer valid.
+
+---
+
 We assessed the effectiveness of the HMSDK 2.0, particularly under high memory pressure conditions.  HMSDK 2.0 aims to reduce the performance slowdown caused by misplaced hot/cold data and limited DRAM capacity.  Please note that this evaluation can also be found on [this](https://lore.kernel.org/damon/20240115045253.1775-1-honggyu.kim@sk.com/) LKML cover letter.
 
 # 1. Environments
