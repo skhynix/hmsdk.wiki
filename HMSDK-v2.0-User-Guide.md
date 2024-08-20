@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> Please read [Capacity Expansion](https://github.com/skhynix/hmsdk/wiki/Capacity-Expansion) instead because the current document is deprecated and no longer valid.
+
+---
+
 This document describes how to install and use HMSDK 2.0.
 
 # 1. Installation
