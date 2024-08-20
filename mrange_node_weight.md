@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> Please read [Bandwidth Expansion](https://github.com/skhynix/hmsdk/wiki/Bandwidth-Expansion) instead because the current document is deprecated and no longer valid.
+
+---
+
 *set interleave weight for a memory range*
 
 # SYNOPSIS
