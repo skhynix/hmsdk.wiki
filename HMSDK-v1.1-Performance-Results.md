@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> Please read [Performance Results](https://github.com/skhynix/hmsdk/wiki/Bandwidth-Expansion#performance-results) instead because the current document is deprecated and no longer valid.
+
+---
 With HMSDK, CXL Memory enables extending memory capacity and maximizing memory
 bandwidth. To verify the performance effect of each, we performed two
 experiments: 1) Capacity Expander, and 2) Bandwidth Expander.
