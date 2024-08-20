@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> Please read [HMSDK Overview](https://github.com/skhynix/hmsdk/wiki) instead because the current document is deprecated and no longer valid.
+
+---
+
 # 1. HMSDK Architecture
 
 HMSDK consists of APIs, libraries, kernel, and tools that make it easy to use
