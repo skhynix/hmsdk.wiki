@@ -76,7 +76,7 @@ $ sudo make install
 After rebooting the machine, you can run `uname -r` to verify if the kernel has been installed correctly.
 ```
 $ uname -r
-6.10.0-hmsdk3.0+
+6.11
 ```
 
 ## 2. Tools (damo and gen_migpol.py)
