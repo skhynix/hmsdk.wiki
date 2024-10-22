@@ -68,6 +68,7 @@ $ echo 'CONFIG_DAMON_VADDR=y' >> .config
 $ echo 'CONFIG_DAMON_PADDR=y' >> .config
 $ echo 'CONFIG_DAMON_SYSFS=y' >> .config
 $ echo 'CONFIG_MEMCG=y' >> .config
+$ echo 'CONFIG_MEMORY_HOTPLUG=y' >> .config
 $ make -j$(nproc)
 $ sudo make INSTALL_MOD_STRIP=1 modules_install
 $ sudo make install
