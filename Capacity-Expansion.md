@@ -62,13 +62,13 @@ DAMON related build configurations have to be enabled as follows.
 ```
 $ cd hmsdk/linux
 $ cp /boot/config-$(uname -r) .config
-$ make menuconfig
 $ echo 'CONFIG_DAMON=y' >> .config
 $ echo 'CONFIG_DAMON_VADDR=y' >> .config
 $ echo 'CONFIG_DAMON_PADDR=y' >> .config
 $ echo 'CONFIG_DAMON_SYSFS=y' >> .config
 $ echo 'CONFIG_MEMCG=y' >> .config
 $ echo 'CONFIG_MEMORY_HOTPLUG=y' >> .config
+$ make menuconfig
 $ make -j$(nproc)
 $ sudo make INSTALL_MOD_STRIP=1 modules_install
 $ sudo make install
