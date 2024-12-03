@@ -137,13 +137,13 @@ subgraph NUMA
 end
 
 p --> normal_allocation_APIs
-p("program\n(libhmalloc.so linked)") --> hmalloc_APIs
+p("program<br/> (libhmalloc.so linked)") --> hmalloc_APIs
 
-hmalloc_APIs --> |without hmctl| a("use system default allocator\n(ptmalloc by default)")
+hmalloc_APIs --> |without hmctl| a("use system default allocator<br/>(ptmalloc by default)")
 hmalloc_APIs --> |hmctl| b(hmalloc pool)
 normal_allocation_APIs --> a
 
-b --> |"hmctl mempolicy option\n(e.g. --membind)"|c((mbind)) 
+b --> |"hmctl mempolicy option<br\>(e.g. --membind)"|c((mbind)) 
 c -.-> node0
 c -.-> node1
 c -.-> etc3
@@ -162,6 +162,6 @@ However, if the target program runs with `hmctl`, then hmalloc API calls use hma
 
 ```mermaid
 flowchart TD
-c("$ hmctl [-p|-m] $NODE_ID ./program") --> d3(("malloc")) -->  f4("normal allocation\n(default memory policy applied)")
-c --> e2(("hmalloc"))  --> g("allocation at numa $NODE_ID\n(managed as hmalloc pool)")
+c("$ hmctl [-p|-m] $NODE_ID ./program") --> d3(("malloc")) -->  f4("normal allocation<br/>(default memory policy applied)")
+c --> e2(("hmalloc"))  --> g("allocation at numa $NODE_ID<br/>(managed as hmalloc pool)")
 ```
