@@ -89,8 +89,11 @@ The hmalloc APIs are heterogeneous memory allocation APIs provided by `libhmallo
 
 The `hmctl` tool is to control heterogeneous memory allocation policy for hmalloc APIs provided by `libhmalloc.so` library. `hmctl` controls memory policy with:
 
-- `-m`, `--membind=node`: allocate memory only from `node` for hmalloc APIs. This allocates hmalloc area to `node` with `MPOL_BIND` policy.
-- `-p`, `--preferred=node`: Preferably allocate memory on `node` for HMALLOC APIs. This allocates hmalloc area to `node` with `MPOL_PREFERRED` policy.
+- `-m`, `--membind=nodes`: allocate memory only from `nodes` for hmalloc APIs. This allocates hmalloc area to `nodes` with `MPOL_BIND` policy.
+- `-p`, `--preferred=node`: Preferably allocate memory on `node` for hmalloc APIs. This allocates hmalloc area to `node` with `MPOL_PREFERRED` policy.
+- `-P`, `--preferred-many=nodes`: Preferably allocate memory on `nodes` for hmalloc APIs. This allocates hmalloc area to `nodes` with `MPOL_PREFERRED_MANY` policy.
+- `-i`, `--interleave=nodes`: Set a memory interleave policy.  Memory will be allocated using round robin on `nodes`.
+- `-w`, `--weighted-interleave=nodes`: Set a weighted memory interleave policy. Memory will be allocated using the weighted ratio for each node, which can be read from `/sys/kernel/mm/mempolicy/weighted_interleave/node*`.
 
 If there is a simple program [example](https://github.com/skhynix/hmsdk/blob/main/hmalloc/test/example.c) that allocates 256 MiB using `malloc()` and 512 MiB using `hmalloc()`, then users can set the memory policy for both global scope and the hmalloc pool separately. The following usage is to set memory policy with `MPOL_PREFERRED` to node 1 in global scope and `MPOL_BIND` to node 2 in hmalloc pool as follows.
 
@@ -158,10 +161,10 @@ b("$ ./program") --> d2(("malloc"))--> f2("normal allocation")
 b --> e(("hmalloc")) --> d2
 ```
 
-However, if the target program runs with `hmctl`, then hmalloc API calls use hmalloc pool for dynamic memory allocation. This area is affected by the memory policy options of `hmctl` such as `-m`/`--membind` or `-p`/`--preferred` so that users can use only specific area for dynamic memory allocation from the desired NUMA nodes.
+However, if the target program runs with `hmctl`, then hmalloc API calls use hmalloc pool for dynamic memory allocation. This area is affected by the memory policy options of `hmctl` such as `-m`, `-p`, `-P`, `-i` or `-w` so that users can apply a specific memory policy only to the hmalloc pool area while the rest of the area remains unaffected.
 
 ```mermaid
 flowchart TD
-c("$ hmctl [-p|-m] $NODE_ID ./program") --> d3(("malloc")) -->  f4("normal allocation<br/>(default memory policy applied)")
+c("$ hmctl [-m|-p|-P|-i|-w] $NODE_ID ./program") --> d3(("malloc")) -->  f4("normal allocation<br/>(default memory policy applied)")
 c --> e2(("hmalloc"))  --> g("allocation at numa $NODE_ID<br/>(managed as hmalloc pool)")
 ```
