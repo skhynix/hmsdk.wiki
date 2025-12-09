@@ -1,4 +1,5 @@
 # Contents
+
 - [Overview](#overview)
 - [User guide](#user-guide)
   - [Installation](#1-installation) 
@@ -30,13 +31,16 @@ The [damo](https://github.com/awslabs/damo) user space tool helps enabling DAMON
 This section describes the HMSDK components.
 
 `linux`: Linux kernel for HMSDK support
+
 - page demotion and promotion implementation in
   [DAMON(Data Access MONitor)](https://sjp38.github.io/ko/post/damon).
 
 `damo`: userspace tool for tiered memory management
+
 - user space tool that enables migration between fast and slow memory tiers.
 
 `tools`: HMSDK tools contain
+
 - `gen_migpol.py` that generates a damo migration policy for tiered memory management scheme.
 
 ### 1.2. Installation
@@ -59,6 +63,7 @@ linux kernel build.
 
 Since HMSDK takes advantages of DAMON in Linux kernel, additional
 DAMON related build configurations have to be enabled as follows.
+
 ```
 $ cd hmsdk/linux
 $ cp /boot/config-$(uname -r) .config
@@ -76,6 +81,7 @@ $ sudo make install
 ```
 
 After rebooting the machine, you can run `uname -r` to verify if the kernel has been installed correctly.
+
 ```
 $ uname -r
 6.12
@@ -94,6 +100,7 @@ for HMSDK tiered memory management scheme.
 
 For example, if the system contains a CXL memory recognized as NUMA node 1 as the
 hardware topology shown in the following example.
+
 ```
 $ numactl --hardware
 available: 2 nodes (0-1)
@@ -108,7 +115,9 @@ node   0   1
   0:  10  14
   1:  14  10
 ```
+
 Its topology looks as follows.
+
 ```
 $ lstopo-no-graphics -p | grep -E 'Machine|Package|NUMANode'
 Machine (599GB total)
@@ -119,18 +128,44 @@ Machine (599GB total)
 
 Then a config file can be generated that demotes cold pages from node 0 to 1
 and promotes hot pages from node 1 to 0 as follows.
+
 ```
 $ sudo ./tools/gen_migpol.py --demote 0 1 --promote 1 0 -o hmsdk.yaml
 ```
+
+The following command generates the same config file, using the simplified `--migrate` option.
+
+```
+$ sudo ./tools/gen_migpol.py --migrate 0 1 -o hmsdk.yaml
+```
+
 Please note that the generated `hmsdk.yaml` contains cgroup filter under the
 cgroup name as "hmsdk" by default.
 
 If you want to apply HMSDK globally, use `-g`/`--global` option when running
 `gen_migpol.py` as follows.
+
 ```
 $ sudo ./tools/gen_migpol.py -d 0 1 -p 1 0 -g -o hmsdk.yaml
+or
+$ sduo ./tools/gen_migpol.py -m 0 1 -g -o hmsdk.yaml
 ```
-Please note that `-d` and `-p` are short options of `--demote` and `--promote`.
+
+Please note that `-d` and `-p` are short options of `--demote` and `--promote` repectively,
+and `-m` is the short option for `--migrate`.
+
+If the system memory size is too large to be managed by a single `kdamond` thread, you can set
+an upper limit on the memory region size that a single `kdamond` manages with `-s`/`--max-region-size` option.
+When the memory size exceeds  `--max-region-size`, it generates multiple contexts - resulting in
+multiple `kdamond` threads being spawned. The usage is as follows.
+
+```
+$ sudo ./tool/gen_migpol.py -m 0 1 --max-region-size 32G -o hmsdk.yaml
+```
+
+In our system, the above command creates 16 contexts for node 0 and 3 contexts for node 1.
+
+
 
 ## 3. Usage
 
@@ -154,6 +189,10 @@ have a proper configuration file.
 # The SRC and DEST are migration source node id and destination node id.
 $ sudo ./tools/gen_migpol.py -d SRC DEST -p SRC DEST -o hmsdk.yaml
 
+# The -m/--migrate option simplifies the above usage
+# It automatically generates both demote and promote rules based on the tier order
+$ sudo ./tools/gen_migpol.py -m FAST_TIER SLOW_TIER
+
 # Enable demotion to slow tier. This prevents from swapping out from fast tier.
 $ echo true | sudo tee /sys/kernel/mm/numa/demotion_enabled
 
@@ -165,6 +204,7 @@ $ sudo mkdir -p /sys/fs/cgroup/hmsdk
 # Start HMSDK based on hmsdk.yaml.
 $ sudo ./damo/damo start hmsdk.yaml
 ```
+
 Please refer to the detail usage of `gen_migpol.py` at [Tools](./Capacity-Expansion#3-tools-damo-and-gen_migpolpy) section below.
 
 ### Stopping HMSDK
@@ -175,55 +215,58 @@ $ sudo ./damo/damo stop
 
 # Performance Results
 
+This document summarizes the latest experimental results.
+For previous results, please refer to: [Previous Results](./Redis-Results)
+
 If the target workloads are bandwidth hungry, then hot data is better to be distributed in DRAM and CXL memory and that is [bandwidth expansion](./Bandwidth-Expansion) mode.
 
 However, if the target workloads are not bandwidth hungry and rather capacity hungry, then hot data shouldn't reside on CXL memory because it will make performance degradation due to the PCIe protocol overheads.
 
-If the target workload can fully fit in DRAM, then it's always better to use DRAM only. But the workload cannot fully fit in DRAM at fast tier, then some hot data can be allocated in CXL memory at slow tier if the DRAM capacity is mostly occupied by some other data and some amount of them can be cold data as [TMO](https://dl.acm.org/doi/10.1145/3503222.3507731) and [TPP](https://dl.acm.org/doi/10.1145/3582016.3582063) papers mentioned. That means there are enough chances the target workloads of our interest can be mainly allocated on CXL memory unfortunately.
-
-The effectiveness of HMSDK's tiered memory management scheme can be useful in this kind of memory pressured situation so our experimental environment allocates some amount of cold data before running and measuring the target workload's execution time.
 
 ## 1. Environments
 
-The experimental setup consists of two NUMA nodes, `node0` in 512GB of DRAM and `node1` in 96GB of CXL memory node, which is a cpuless NUMA node.
+The testbed consists of two NUMA nodes:
+
+- Node 0: 512GB DRAM (8 channels x 64GB)
+- Node 1: 512GB CXL memory (4 channels x 128GB, CPU-less NUMA node)
 
 ## 2. Workloads
 
-The evaluation was done using a widely used in-memory database [redis](https://github.com/redis/redis/tree/7.0.0) and [YCSB](https://github.com/brianfrankcooper/YCSB/tree/0.17.0) for generating memory access patterns.
+The evaluation was done using a widely used memory intensive benchmark [XSBench](https://github.com/ANL-CESAR/XSBench).
+XSBench simulates computational kernel of the Monte Carlo neutron transport algorithm and allows users to flexibly
+adjust memory usage and execution time.
+To fully utilize our 1TB memory system, we configured XSBench with a 900GB working set size.
 
-In order to make the memory pressured environment, the cold data is generated using `mmap` and `memset`, then the redis-YCSB workloads are executed.
-The YCSB execution time was measured multiple times by gradually increasing 10GB of cold data each execution. In other words, the free space in DRAM gets decreased for each evaluation and that makes more redis data is allocated on CXL memory due to insufficient free space at DRAM.
+The HMSDK is compared against four different configurations:
 
-The HMSDK is compared with 4 different settings as follows:
-
-| Case | Description |
-| ---- | ----------- |
-| DRAM-only | redis-server uses only local DRAM memory. |
-| CXL-only  | redis-server uses only CXL memory. |
-| Default   | default memory policy(`MPOL_DEFAULT`). numa balancing disabled. |
-| HMSDK | DAMON enabled with `migrate_cold` for DRAM node and `migrate_hot` for CXL node. |
+| Case                         | Description                                                  |
+| ---------------------------- | ------------------------------------------------------------ |
+| DRAM+Swap                    | memory is insufficient, which causes frequent page faults and use swap space. |
+| DRAM+CMM (CXL Memory Module) | memory is sufficient with added CMM. XSBench runs with the default memory policy. |
+| HMSDK                        | DAMON enabled with `migrate_cold` for DRAM node and `migrate_hot` for CXL node. |
+| HMSDK with multithreads      | DAMON enabled with a maximum region size limit, which causes the system to spawn multiple threads. |
 
 ## 3. Results
 
-All the result values are normalized to the execution time of DRAM-only. The DRAM-only execution time is the ideal result without being affected by the performance gap between DRAM and CXL.
+![image](https://github.com/user-attachments/assets/a81a384f-bba0-41d6-b7be-124435a3975a)
 
-![capacity_expansion_graph](./images/capacity_expansion_graph.png)
+DRAM+Swap case exhibits a significantly longer runtime due to frequent swap access.
+With memory capacity expansion with CMM leads to a improvement in runtime - achieving a 9.7x reduction compared to DRAM+Swap baseline.
+This substantial gain demonstrates that CXL memory expansion effectively alleviates capacity pressure, thereby enabling more efficient execution of memory-intensive applications.
 
-The above results show that the "Default" execution time increases as DRAM free space decreases from 80GB to 10GB. This is because, as memory pressure increases, more CXL memory is utilized for the target Redis workload.
+When HMSDK is applied, runtime increases slightly, and while increasing threads, runtime decreases 34% compared to DRAM+CMM.
+This improvement stems from the parallelization of monitoring and migration tasks across multiple threads, which enables higher monitoring accuracy and more efficient utilization of available system resources.
 
-However, the HMSDK results show less slowdown because the `migrate_cold` action at the DRAM node proactively demotes pre-allocated cold data to the CXL node, increasing free space in the DRAM. This creates more opportunities to allocate hot or warm pages of the redis server to the faster DRAM node. Furthermore, the `migrate_hot` action at the CXL node actively promotes hot pages of the redis-server to the DRAM node. As a result, the performance gap between "Default" and "HMSDK" widens as memory pressure increases.
+![xsbench_throughput](https://github.com/user-attachments/assets/736e28f9-54db-4c0e-990e-f4a57ed8b352)
 
-The following result shows the same information but in a table format.
+The graphs above shows memory throughput observed during the execution of XSBench.  
+In DRAM+CMM, CXL memory throughput exceeds that of DRAM, indicating that the system frequently accesses the slow tier memory.
+This behavior reflects a suboptimal memory access pattern, where the application is not efficiently leveraging the faster DRAM,
+thereby contributing to performance degradation despite the expanded memory capacity.
 
-|         |      | 80GB | 70GB | 60GB | 50GB | 40GB | 30GB | 20GB | 10GB |
-|---------|------|------|------|------|------|------|------|------|------|
-|DRAM-only| 1.00 |   -  |   -  |   -  |   -  |   -  |   -  |   -  |   -  |
-|CXL-only | 1.19 |   -  |   -  |   -  |   -  |   -  |   -  |   -  |   -  |
-|Default  |   -  | 1.00 | 1.00 | 1.05 | 1.08 | 1.12 | 1.14 | 1.18 | 1.18 |
-|HMSDK    |   -  | 1.02 | 1.03 | 1.03 | 1.03 | 1.03 | 1.02 | 1.02 | 1.03 |
-
-Please note that the "HMSDK" results of 80GB and 70GB are a bit worse than "Default" because almost all of redis data is already allocated at the fast DRAM node even for "Default" while "HMSDK" monitoring and migration overheads make it a little bit slower.
-
-The results from 60GB to 10GB clearly show the slowdown of "Default" compared to DRAM grows linearly from `5%`, `8%`, `12%`, `14%`, `18%`, `18%`, but the slowdown of "HMSDK" stays `2%` ~ `3%` in all the cases. In terms of speedup at the highest memory pressured environment, "HMSDK" shows `12.9%` speedup at the worst case compared to the "Default" result.
-
-As a result, having HMSDK's `migrate_cold` and `migrate_hot` actions can enhance the efficiency of tiered memory systems, particularly under high memory pressures, by utilizing HMSDK's operation schemes.
+When HMSDK is activated with 16 threads - each managing a dedicated 32GB memory region - DRAM throughput increases up to approximately 220GB/s, 
+while CXL memory throughput drops to around 30GB/s.
+This shift indicates that HMSDK’s memory tiering policy efficiently identifies and migrates frequently accessed data to DRAM, 
+thereby reducing accesses to the CXL memory and improving overall memory subsystem efficiency.
+The increase in total memory access rate directly correlates with reduced application runtime.
+This demonstrates that maximize fast tier memory utilization can significantly mitigate performance bottlenecks in memory-intensive applications.
