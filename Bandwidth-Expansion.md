@@ -26,29 +26,72 @@ Weighted interleaving can be applied using the `numactl` and `bwactl` tools.
 ## 1. bwactl
 
 It is important that accurate `weight` values are provided for effective use of weighted interleaving. HMSDK provides `bwactl.py` tool, which automatically calculates the bandwidth ratio based on actual measurements using  [Intel MLC(Memory Latency Checker)](https://www.intel.com/content/www/us/en/developer/articles/tool/intelr-memory-latency-checker.html). The calculated weights among NUMA nodes are written to `/sys/kernel/mm/mempolicy/weighted_interleave/nodeN` where `N` are node numbers.
-To maximize memory throughput with weighted interleaving, it is recommended to utilize the memory bandwidth among memory nodes within the directly linked package, rather than across processor interconnect such as UPI as depicted below.
+To maximize memory throughput with weighted interleaving, the tool automatically
+recognizes socket boundaries and calculates bandwidth ratios independently for
+each socket. This ensures that memory interleaving remains localized to each
+socket while maintaining balanced utilization of high-bandwidth memory, even in
+multi-socket systems.
+
+```mermaid
+flowchart LR
+ subgraph N0["node0"]
+    direction TB
+        CPU0["CPU0"]
+        DRAM0["DRAM0"]
+  end
+ subgraph N2["node2"]
+    direction TB
+        CXL0["CXL0"]
+  end
+ subgraph S0["Socket 0"]
+    direction TB
+        N0
+        N2
+  end
+ subgraph N1["node1"]
+    direction TB
+        CPU1["CPU1"]
+        DRAM1["DRAM1"]
+  end
+ subgraph N3["node3"]
+    direction TB
+        CXL1["CXL1"]
+  end
+ subgraph S1["Socket 1"]
+    direction TB
+        N1
+        N3
+  end
+    N0 --- N2
+    N1 --- N3
+    S0 -- Interconnect --- S1
+
+     CPU0:::inner
+     DRAM0:::inner
+     CXL0:::inner
+     N0:::node
+     N2:::node
+     CPU1:::inner
+     DRAM1:::inner
+     CXL1:::inner
+     N1:::node
+     N3:::node
+     S0:::socket
+     S1:::socket
+    classDef node fill:#444,stroke:#bbb,stroke-width:1px,color:#fff
+    classDef inner fill:#666,stroke:#bbb,stroke-width:1px,color:#fff
 ```
-    +-----------+     +-----------+
-    |   node0   |     |   node1   |
-    | +-------+ | UPI | +-------+ |
-    | | CPU 0 |-+-----+-| CPU 1 | |
-    | +-------+ |     | +-------+ |
-    | | DRAM0 | |     | | DRAM1 | |
-    | +---+---+ |     | +---+---+ |
-    |     |     |     |     |     |
-    | +---+---+ |     | +---+---+ |
-    | | CXL 0 | |     | | CXL 1 | |
-    | +---+---+ |     | +---+---+ |
-    |   node2   |     |   node3   |
-    +-----------+     +-----------+
-      weighted          weighted
-    interleaving      interleaving
-       group 1           group 2
-```
-The weighted interleaving groups do not go beyond across UPI because the bandwidth ratio can be different when the location of CPU cores is on the other side of package. 
-For example, the bandwidth of `CXL 0` is different when accessing from `CPU 0` and `CPU 1` because `CPU 1` has to go through UPI overhead to access `CXL 0`.
+
+In the example above, each package (socket) forms an independent weighted
+interleaving group consisting of its local DRAM and directly attached CXL memory.
+The bandwidth ratio between these nodes is measured within each socket and
+applied automatically. This eliminates the need for users to manually restrict
+interleaving or bind workloads to a specific CPU node, as the kernel now ensures
+that weighted interleaving operates efficiently across all sockets while
+preserving locality.
 
 Therefore, `bwactl.py` reads the system topology by running the `lstopo` command and parse the result to get the package layout. For example, when you run `bwactl.py` in a system with the following topology:
+
 ```
 $ lstopo-no-graphics -p | grep -E 'Machine|Package|NUMANode'
 Machine
@@ -59,7 +102,9 @@ Machine
     NUMANode P#1    # DRAM
     NUMANode P#3    # CXL
 ```
+
 you can get the following results:
+
 ```bash
 $ sudo tools/bwactl.py
 Bandwidth ratio for all NUMA nodes
@@ -76,12 +121,15 @@ Since the `package 0` contains numa `node 0` and `node2`, while `package 1` has 
 ### 1.1 Topology
 
 If user wants to change the topology manually for some reasons, `bwactl.py` also provides a way to manually set the topology with `--topology` option. The argument should be 2 level nested set of nodes as follows.
+
 ```
   <topology> := [<packages>]
   <packages> := [<node_ids>] | [<node_ids>] "," <packages>
   <node_ids> := <node_id> | <node_id> "," <node_ids>
 ```
+
 The argument looks like 2 dimensional array list of python, which has greater or equal to 1 length of inner list. For example, the above topology can be represented as `[[0,2],[1,3]]` and you can run the following command.
+
 ```bash
 $ sudo ./bwactl.py --topology "[[0,2],[1,3]]"
 Bandwidth ratio for all NUMA nodes
@@ -92,7 +140,9 @@ from node1 compute cores:
    echo 8 > /sys/kernel/mm/mempolicy/weighted_interleave/node1
    echo 3 > /sys/kernel/mm/mempolicy/weighted_interleave/node3
 ```
+
 Another topology example can be used as follows.
+
 ```bash
 $ sudo ./bwactl.py --topology "[[0],[1,2,3]]"
 Bandwidth ratio for all NUMA nodes
@@ -103,7 +153,9 @@ from node1 compute cores:
    echo 2 > /sys/kernel/mm/mempolicy/weighted_interleave/node2
    echo 3 > /sys/kernel/mm/mempolicy/weighted_interleave/node3
 ```
+
 The above topology represents the following lstopo like result.
+
 ```
 $ lstopo-no-graphics -p | grep -E 'Machine|Package|NUMANode'
 Machine
@@ -118,6 +170,7 @@ Machine
 ## 2. numactl
 
 `numactl` can apply weighted interleaving policy for each process. The next version after 2.0.18 of `numactl` will provide the `-w`/`--weighted-interleave` option as follows. Its usage is same as `i`/`--interleave` option and node IDs for interleaving should be given together.
+
 ```
   --weighted-interleave=nodes, -w nodes
          Set a weighted memory interleave policy. Memory will be allocated
@@ -126,12 +179,89 @@ Machine
          When memory cannot be allocated on the current interleave target
          fall back to other nodes.
 ```
-As mentioned in the above bwactl section, weighted interleaving is recommended to be used among memory nodes in the same package to maximize bandwidth. For the same reason, it is also recommended to specify the CPU node where the workload is executed along with the weighted interleaving memory policy. By doing so, the CPU node and the memory nodes that use weighted interleaving can be located within the same package. `-N`/`--cpunodebind` option of `numactl` specifies the CPU node on which to run workload.
 
-When the `program` is executed as follows, `numactl` runs the program on `node0` and it reads the interleaving weight values of `/sys/kernel/mm/mempolicy/weighted_interleave/node{0,2}`, and allocates memory pages in a weighted manner accordingly.
+Weighted interleaving automatically recognizes socket-local memory groups and applies the appropriate bandwidth ratio for each socket. This allows workloads to run transparently across multiple sockets without the need for manual CPU or
+socket binding. Memory pages are allocated in a weighted manner according to the bandwidth ratio defined in
+`/sys/kernel/mm/mempolicy/weighted_interleave/node*`, ensuring optimal use of local DRAM and CXL memory on each socket.
+
+When executed as follows, the program automatically uses all available memory nodes participating in weighted interleaving:
+
 ```bash
-$ numactl -N 0 -w 0,2 ./program
+$ numactl -w all ./program
 ```
+
+# Multi-Socket Operation of Weighted Interleaving
+
+Weighted interleaving automatically recognizes the physical socket topology of the system and allocates memory within the same socket whenever possible. 
+This approach preserves memory locality, minimizes inter-socket traffic, and ensures that each socket operates as an independent interleaving domain.
+
+The overall structure can be represented as follows:
+
+```mermaid
+flowchart LR
+ subgraph N0["node0"]
+    direction TB
+        CPU0["CPU0"]
+        DRAM0["DRAM0"]
+  end
+ subgraph N2["node2"]
+    direction TB
+        CXL0["CXL0"]
+  end
+ subgraph S0["Socket 0"]
+    direction TB
+        N0
+        N2
+  end
+ subgraph N1["node1"]
+    direction TB
+        CPU1["CPU1"]
+        DRAM1["DRAM1"]
+  end
+ subgraph N3["node3"]
+    direction TB
+        CXL1["CXL1"]
+  end
+ subgraph S1["Socket 1"]
+    direction TB
+        N1
+        N3
+  end
+    N0 --- N2
+    N1 --- N3
+    S0 -- Interconnect --- S1
+
+     CPU0:::inner
+     DRAM0:::inner
+     CXL0:::inner
+     N0:::node
+     N2:::node
+     CPU1:::inner
+     DRAM1:::inner
+     CXL1:::inner
+     N1:::node
+     N3:::node
+     S0:::socket
+     S1:::socket
+    classDef node fill:#444,stroke:#bbb,stroke-width:1px,color:#fff
+    classDef inner fill:#666,stroke:#bbb,stroke-width:1px,color:#fff
+```
+
+## Single-Socket Operation
+
+In a single-socket environment, weighted interleaving is applied only among the memory nodes that belong to the same socket.
+For example, when only **socket0** (CPU 0) is active, memory allocations occur among its local memory nodes **node0 (DRAM0)** and **node2 (CXL0)**.
+All allocations stay within the same socket boundary, maintaining complete locality between compute and memory nodes.
+
+## Multi-Socket Operation
+
+In a multi-socket environment, each socket forms its own independent weighted interleaving group.
+When a task is running on **CPU 0**, allocations are distributed among **node0** and **node2**, both of which belong to the same socket.
+When a task is running on **CPU 1**, allocations are handled by **node1** and **node3**, which are local to that socket.
+
+Each socket’s interleaving policy operates independently, ensuring that memory allocation remains local to the CPU executing the task.
+Cross-socket allocation through the interconnect is avoided unless no eligible local memory node is available.
+This behavior maintains optimal memory locality and ensures efficient bandwidth utilization across heterogeneous multi-socket systems.
 
 # Performance Results
 
