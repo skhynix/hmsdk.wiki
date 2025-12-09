@@ -11,3 +11,5 @@ Heterogeneous memory systems have emerged with the advent of memory technologies
     - It is recommended for users who run workloads that require a large memory capacity.
 - [Heterogeneous Memory Allocator](hmalloc): Provides APIs for users to use CXL memory efficiently.
     - It is recommended for users who understand the characteristics of their workloads and want to selectively modify the memory allocation policies for that workload.
+- [bwprof](bwprof): Provides a system-level memory bandwidth profiling tool.
+    - It enables real-time monitoring and recording of memory bandwidth usage (DRAM and CXL) across the system.
