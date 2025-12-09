@@ -2,3 +2,4 @@
 - [Bandwidth Expansion](Bandwidth-Expansion)
 - [Capacity Expansion](Capacity-Expansion)
 - [Heterogeneous Memory Allocator](hmalloc)
+- [bwprof](bwprof)
