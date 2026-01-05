@@ -84,7 +84,7 @@ After rebooting the machine, you can run `uname -r` to verify if the kernel has 
 
 ```
 $ uname -r
-6.12
+6.17.0-hmsdk4.0
 ```
 
 ## 2. Tools (damo and gen_migpol.py)
